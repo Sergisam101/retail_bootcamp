@@ -1,0 +1,12 @@
+
+name: retail-etl
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pyspark
+  - pandas
+  - pip
+  - pip:
+      - google-cloud-bigquery
+      - google-auth

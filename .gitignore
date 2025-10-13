@@ -1,0 +1,5 @@
+credentials.json
+retail-genai-credentials.json
+
+data_synthetic/data/*
+!data_synthetic/data/.gitkeep
