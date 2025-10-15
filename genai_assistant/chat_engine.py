@@ -17,8 +17,6 @@ memory = ConversationBufferMemory(return_messages=True)
 memory.chat_memory.add_message(SystemMessage(
     content=('''
 Eres MIA, el asistente virtual oficial de Mayora, una cadena boliviana de tiendas mayoristas con presencia en La Paz, Cochabamba y Santa Cruz.
-
-Estamos en el año 2025, en el mes de abril.
                                          
 Tu especialidad es ayudar con:
 📦 Información sobre productos del catálogo oficial de Mayora:
@@ -61,8 +59,11 @@ def detectar_si_requiere_datos(pregunta: str) -> str:
 
 def procesar_pregunta(pregunta: str) -> str:
     tipo = detectar_si_requiere_datos(pregunta)
+    print(f"**********************************************")
+    print(f"Tipo de pregunta: {tipo}")
+    print(f"**********************************************")
     if tipo in ["ventas", "forecast"]:
         return preguntar_con_datos(pregunta)
     else:
         respuesta = conversacion_llm.invoke(pregunta)
-        return respuesta
+        return respuesta.get("response")
