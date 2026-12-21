@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: stg_sales
+    description: Sale lines deduplicated to one row per ticket and product.
+    columns:
+      - name: sale_id
+        data_tests: [not_null]
+      - name: store_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_stores'), field: store_id}}
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_products'), field: product_id}}
+      - name: units_sold
+        data_tests: [not_null, {between: {arguments: {min_value: 1, max_value: 10000}}}]
+      - name: discount_pct
+        data_tests: [not_null, {between: {arguments: {min_value: 0, max_value: 0.5}}}]
+
+  - name: stg_stores
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+      - name: store_key
+        data_tests: [unique, not_null]
+      - name: city
+        data_tests:
+          - accepted_values: {arguments: {values: ['la paz', 'cochabamba', 'santa cruz']}}
+
+  - name: stg_products
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+      - name: product_key
+        data_tests: [unique, not_null]
+      - name: unit_price
+        data_tests: [not_null, {between: {arguments: {min_value: 0.01, max_value: 1000}}}]
+
+  - name: stg_dates
+    columns:
+      - name: sale_date
+        data_tests: [unique, not_null]

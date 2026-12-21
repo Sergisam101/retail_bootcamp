@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Files executed inside Linux containers must keep LF line endings
+orchestration/** text eol=lf
+pipelines/** text eol=lf
+dbt/** text eol=lf

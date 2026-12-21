@@ -1,0 +1,87 @@
+version: 2
+
+models:
+  - name: dim_store
+    description: 10 Mayora stores across La Paz, Cochabamba and Santa Cruz.
+    columns:
+      - name: store_id
+        description: Store code, e.g. LA_ACHU.
+        data_tests: [unique, not_null]
+      - name: store_key
+        description: Lower-case, accent-free store name (e.g. 'urubo'). Use it in filters.
+      - name: city_key
+        description: Lower-case, accent-free city ('la paz', 'cochabamba', 'santa cruz').
+
+  - name: dim_product
+    description: 20 products (17 sold everywhere + 3 city exclusives).
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+      - name: product_key
+        description: Lower-case, accent-free product name (e.g. 'te helado').
+      - name: product_category
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['bebida', 'snack', 'lácteo', 'panadería', 'energizante']
+      - name: exclusive_city
+        description: City where the product is exclusively sold; null if sold everywhere.
+
+  - name: dim_date
+    description: Calendar 2020-2026 with national holidays.
+    columns:
+      - name: sale_date
+        data_tests: [unique, not_null]
+      - name: day_of_week_num
+        description: 0 = Monday ... 6 = Sunday (same encoding used to train the forecast models).
+      - name: is_pre_holiday
+        description: True the day before a national holiday (demand spikes ~30%).
+
+  - name: fct_sales
+    description: >
+      One row per product line in a sales ticket. Incremental, partitioned by sale_date.
+      net_revenue = units_sold * unit_price * (1 - discount_pct).
+    columns:
+      - name: sale_line_id
+        data_tests: [unique, not_null]
+      - name: net_revenue
+        data_tests: [not_null]
+      - name: unit_price
+        description: Null would mean a product_id missing in dim_product.
+        data_tests: [not_null]
+
+  - name: mart_daily_sales
+    description: >
+      Official daily sales table: one row per date x store x product.
+      Revenue metrics are in BOB (bolivianos). There is no cost data, so margins cannot be computed.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: ['sale_date', 'store_id', 'product_id']
+    columns:
+      - name: units_sold
+        description: Units sold that day.
+      - name: tickets
+        description: Number of distinct sale tickets that included the product.
+      - name: gross_revenue
+        description: units_sold * unit_price, before discounts.
+      - name: discount_amount
+        description: Revenue given away through promotions.
+      - name: net_revenue
+        description: Revenue after discounts. This is "ventas" / "ingresos" for the business.
+
+  - name: mart_forecast_vs_actual
+    description: Actual vs. forecast units per day, store and product, using the shortest-horizon forecast.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: ['sale_date', 'store_key', 'product_key']
+    columns:
+      - name: horizon_days
+        description: Days between the last actual data the model saw and the forecasted day.
+        data_tests: [{between: {arguments: {min_value: 1, max_value: 90}}}]
+      - name: abs_pct_error
+        description: Absolute percentage error (MAPE component).
+
+  - name: mart_forecast_latest
+    description: Current 90-day demand forecast (latest model run only).

@@ -1,5 +1,26 @@
+# Secrets: never commit keys or env files
+credentials/*
+!credentials/README.md
 credentials.json
 retail-genai-credentials.json
+*.env
+.env
+!orchestration/.env.example
 
+# Local data
 data_synthetic/data/*
 !data_synthetic/data/.gitkeep
+temp_upload_day.csv
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# dbt
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+logs/
+dbt/.user.yml

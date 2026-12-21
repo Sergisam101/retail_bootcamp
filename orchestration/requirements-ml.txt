@@ -1,0 +1,10 @@
+# Exact versions used to train the .pkl models (see environment.yml). Do not upgrade
+# without retraining: pickled XGBoost/sklearn objects are version-sensitive.
+xgboost==3.0.0
+scikit-learn==1.6.1
+numpy==2.2.4
+pandas==2.2.3
+joblib==1.4.2
+google-cloud-bigquery==3.31.0
+db-dtypes==1.4.2
+pyarrow==19.0.1

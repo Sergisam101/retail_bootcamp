@@ -1,186 +1,109 @@
-# 🛏️ Mayora Retail Store — Data Engineering with GenAI Project
+# Mayora Retail — Analytics Engineering + Forecasting + GenAI
 
-This project simulates a **retail store analytics system** built with **PySpark, BigQuery, XGBoost, and Vertex AI**, integrating a **Generative AI assistant** for interactive data queries.
-It demonstrates a full **data engineering + machine learning + GenAI pipeline**, from synthetic data creation to model deployment with a Streamlit chatbot.
+End-to-end analytics project for **Mayora**, a simulated Bolivian wholesale chain
+(10 stores, 3 cities, 20 products, 2020–2026 synthetic data):
 
----
+`synthetic data → BigQuery → dbt (tested star schema) → XGBoost demand forecast → GenAI BI assistant`
 
-## 📦 Overview
-
-**Main objectives:**
-
-1. Simulate transactional retail data (2020–2025) with Python.
-2. Build ETL pipelines in **PySpark** and load clean data into **BigQuery**.
-3. Train 180 **XGBoost models** for daily demand forecasting.
-4. Deploy a **GenAI Assistant** using **LangChain + Vertex AI (Gemini)** to query insights in natural language.
+> **v2 (branch `v2`, in progress).** v1 used PySpark + manual scripts. v2 rebuilds the platform
+> to be reproducible, tested and nearly free to run. See [Roadmap](#roadmap).
 
 ---
 
-## ⚙️ Environment Setup
+## Architecture (v2)
 
-### 1. Clone the repository
+```
+Local Docker ─ Airflow 2.10 (LocalExecutor)
+   └─ retail_daily_pipeline  (@daily, 1 run = 1 simulated business day)
+        1. generate_and_load_day   pipelines/generate_day.py  → BigQuery raw.historical_sales
+        2. dbt_core                dbt models + 40 data tests (Astronomer Cosmos, 1 task per model)
+        3. forecast_90_days        pipelines/forecast.py      → 180 XGBoost models → raw.prediction_sales
+        4. dbt_forecast            forecast vs. actual + latest forecast marts
 
-```bash
-git clone https://github.com/your-username/mayora-retail-genai.git
-cd mayora-retail-genai
+BigQuery
+   retail_sales    raw tables (sales lines, dims, predictions)
+   retail_staging  dbt views   (cleaning, accent-free keys)
+   retail_marts    dbt tables  (dim_*, fct_sales, mart_daily_sales, mart_forecast_*)
 ```
 
-### 2. Create and activate environment
+### dbt models
 
-```bash
-conda env create -f environment.yml
-conda activate retail-genai
-```
+| Model | Grain | Notes |
+|---|---|---|
+| `fct_sales` | ticket × product | Incremental (insert_overwrite, last 3 days), partitioned by date |
+| `mart_daily_sales` | date × store × product | Official table for dashboard and assistant: units, tickets, gross/net revenue, discounts |
+| `mart_forecast_vs_actual` | date × store × product | Shortest-horizon forecast vs. actual, abs % error |
+| `mart_forecast_latest` | date × store × product | Current 90-day forecast |
+| `dim_store`, `dim_product`, `dim_date` | — | Accent-free keys (`te helado`, `urubo`) for reliable filtering |
 
-> The environment uses **Python 3.10** and includes PySpark, BigQuery, Vertex AI, and Streamlit dependencies.
+Tests include uniqueness/not-null/relationships, value ranges, **no missing days**, and the
+business rule that **city-exclusive products are never sold in other cities**.
+
+### Cost controls
+* Every BigQuery query is capped with `maximum_bytes_billed` (1 GB) — in dbt and in Python.
+* Staging = views, facts = partitioned + clustered, incremental loads.
+* Airflow runs locally in Docker (no Cloud Composer). Expected monthly cost: **~$0** (BigQuery free tier).
 
 ---
 
-## 🔐 Credentials Setup
+## Run it
 
-You’ll need **two Google Cloud service accounts** with the following roles:
+### 1. Credentials
+Create a service account with **BigQuery Data Editor** + **BigQuery Job User** and save its JSON key
+as `credentials/airflow-sa.json` (the folder is git-ignored).
 
-| Service Account                                                  | Required Roles                                                                                                                                                                                     |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spark-etl-access@retail-project-455206.iam.gserviceaccount.com` | Editor de datos de BigQuery, Usuario de sesión de lectura de BigQuery, Usuario de trabajo de BigQuery, Usuario de Vertex AI, Visualizador de datos de BigQuery, Visualizador de objetos de Storage |
-| `retail-genai@retail-project-455206.iam.gserviceaccount.com`     | Usuario de trabajo de BigQuery, Usuario de Vertex AI, Visualizador de datos de BigQuery                                                                                                            |
-
-Save their credential JSON files in a secure path, e.g.:
-
-```
-credentials/
-   ├── spark-etl-access.json
-   └── retail-genai.json
-```
-
-Set the environment variable before running:
-
+### 2. Airflow (Docker)
 ```bash
-export GOOGLE_APPLICATION_CREDENTIALS="credentials/spark-etl-access.json"
+cd orchestration
+cp .env.example .env        # edit project id / region / admin password
+docker compose up -d --build
 ```
+Open http://localhost:8080, enable `retail_daily_pipeline`, or trigger it with `{"days": 7}` to simulate a week.
 
----
-
-## 🔧 PySpark Configuration
-
-In `etl/etl_clean_sales_v2.py`, make sure the following environment variables are defined:
-
-```python
-import os
-os.environ["HADOOP_HOME"] = "D:/hadoop"
-os.environ["PYSPARK_PYTHON"] = sys.executable
-```
-
-The ETL script uses the BigQuery connector:
-
-```
-spark-bigquery-with-dependencies_2.12-0.36.0.jar
-```
-
-Place it in:
-
-```
-jars/spark-bigquery-with-dependencies_2.12-0.36.0.jar
-```
-
----
-
-## 🚀 How to Run the Project
-
-### 🧩 0. Data Creation and Initial Setup
-
-Create synthetic sales data and configuration:
-
+### 3. dbt only (without Airflow)
 ```bash
-jupyter notebook simulated_data_v2.ipynb
+pip install "dbt-bigquery~=1.12.5"
+gcloud auth application-default login
+cd dbt
+export GCP_PROJECT_ID=retail-project-455206 DBT_PROFILES_DIR=.
+dbt build          # models + tests
+dbt docs generate && dbt docs serve
 ```
 
-### 📤 1. Upload Historical Data to BigQuery
-
-Run the data generator and upload up to **October 10, 2025** (the rest loads daily to simulate real-time):
-
-```bash
-python data_synthetic/simulated_data_V3.py
-```
-
-Table created: `historical_sales`
-
-### ⚙️ 2. ETL Process in PySpark
-
-Cleans and aggregates data into two tables:
-`clean_data` and `diary_sales`.
-Modes available: `one_day`, `range_days`, `full`, or default `last_day`.
-
-```bash
-python etl/etl_clean_sales_v2.py
-```
-
-### 🤖 3. Model Predictions (XGBoost)
-
-Executes 180 trained models for daily demand forecasting.
-
-```bash
-python ml/etl/etl_prediction.py
-```
-
-### 💬 4. GenAI Assistant (Streamlit App)
-
-Runs an interactive chatbot connected to BigQuery and Vertex AI (Gemini):
-
+### 4. GenAI assistant (v1, being rebuilt)
 ```bash
 streamlit run genai_assistant/app.py
 ```
 
 ---
 
-## 🧠 GenAI Chat Flow
+## Fixes in v2
+* **Forecast weekday bug:** v1 passed BigQuery `DAYOFWEEK` (1 = Sunday) to models trained with pandas
+  `dayofweek` (0 = Monday): every forecast was shifted one day and Thu/Fri were treated as weekend.
+* **Corrupted assistant prompt:** stray PySpark code was pasted inside the schema and the SQL examples.
+* **Non-reproducible ingestion:** v1 needed a local CSV; v2 generates each day from BigQuery dimensions
+  with a date-based seed (same day → same data).
+* Forecast runs are only marked stale *after* the new run loads (v1 cleared them first).
 
+## Roadmap
+- [x] **Week 1** — repo cleanup, dbt replaces PySpark, Airflow in Docker, forecast fix
+- [ ] **Week 2** — semantic layer (`metrics.yaml`) + LangGraph agent with SQL validation; Gemini and open-source models via API
+- [ ] **Week 3** — ~100-question evaluation set, v1 vs. v2 and model comparison, weekly eval DAG
+- [ ] **Week 4** — deployed app, results write-up, demo video
+
+## Repository layout
 ```
-[Usuario (Streamlit/app.py)]
-       ↓ pregunta
-[chat_engine.py]
-       ↓ decide tipo de pregunta
-├──> pregunta general → LangChain → Gemini (VertexAI) → respuesta
-└──> pregunta con datos → ask_with_data.py
-         ↓
-   [LangChain LLMChain] → Genera SQL con prompt_base
-         ↓
-   Ejecuta consulta en BigQuery
-         ↓
-   Interpreta resultado con otro LLMChain
-         ↓
-   Devuelve respuesta a chat_engine.py
-         ↓
-   Muestra respuesta en Streamlit
+pipelines/        ingestion + forecast (Python, run by Airflow)
+dbt/              dbt project (models, tests, macros)
+orchestration/    Dockerfile, docker-compose, DAGs
+genai_assistant/  Streamlit + LangChain assistant (v1)
+ml/models/        180 trained XGBoost models (.pkl) — store × product
+ml/notebooks/     training notebooks (archive/ = older iterations)
+data_synthetic/   notebooks that generated the 2020–2026 history
+dashboards/       Power BI report
+legacy/           v1 PySpark ETL and scripts, kept for reference
 ```
 
 ---
 
-## 🧮 Tech Stack
-
-| Layer           | Tools                                    |
-| --------------- | ---------------------------------------- |
-| Data Simulation | Python, Faker                            |
-| ETL             | PySpark, BigQuery                        |
-| ML Models       | XGBoost                                  |
-| Orchestration   | Dataproc / Local Spark                   |
-| GenAI Layer     | LangChain, Vertex AI (Gemini), Streamlit |
-| Cloud           | Google Cloud Platform                    |
-
----
-
-## 🖊️ Notes
-
-* The project does **not upload full historical data**, only up to **October 10, 2025** to simulate real operations.
-* From that point, data is uploaded **daily** to mimic live ingestion.
-* The GenAI assistant can answer **general questions** or **data-based SQL queries** dynamically through BigQuery.
-
----
-
-## 👨‍💻 Author
-
-**Sergio Samuel Flores Llanque**
-Business & Data Specialist | Banco de Crédito de Bolivia
-🌍 Bolivia | 💡 Data Engineering • Machine Learning • Generative AI
-
----
+**Sergio Samuel Flores Llanque** — Data & BI Analyst · 🇧🇴 Bolivia
