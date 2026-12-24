@@ -1,4 +1,4 @@
-FROM apache/airflow:2.10.5-python3.11
+FROM apache/airflow:2.11.0-python3.11
 
 USER root
 # Isolated virtualenvs so dbt and the ML stack never fight Airflow's pinned dependencies.
@@ -11,5 +11,5 @@ RUN python -m venv /opt/dbt_venv \
 USER airflow
 
 RUN pip install --no-cache-dir \
-    "astronomer-cosmos~=1.10" \
-    --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.5/constraints-3.11.txt"
+    "apache-airflow==2.11.0" "astronomer-cosmos~=1.16" \
+    --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.11.0/constraints-3.11.txt"

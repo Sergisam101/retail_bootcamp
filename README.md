@@ -13,7 +13,7 @@ End-to-end analytics project for **Mayora**, a simulated Bolivian wholesale chai
 ## Architecture (v2)
 
 ```
-Local Docker ─ Airflow 2.10 (LocalExecutor)
+Local Docker ─ Airflow 2.11 (LocalExecutor)
    └─ retail_daily_pipeline  (@daily, 1 run = 1 simulated business day)
         1. generate_and_load_day   pipelines/generate_day.py  → BigQuery raw.historical_sales
         2. dbt_core                dbt models + 40 data tests (Astronomer Cosmos, 1 task per model)
