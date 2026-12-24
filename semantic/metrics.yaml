@@ -1,0 +1,203 @@
+# Mayora semantic layer: the ONLY definitions the assistant may use.
+# Every metric has one official SQL expression. The agent retrieves the relevant
+# entries for each question (synonyms are in Spanish, as users ask in Spanish).
+version: 1
+currency: BOB  # bolivianos
+
+tables:
+  mart_daily_sales:
+    description: Ventas diarias. Una fila por fecha x tienda x producto. Tabla principal.
+    grain: [sale_date, store_id, product_id]
+    columns:
+      sale_date: DATE
+      day_of_week: STRING (Monday..Sunday, en inglés)
+      day_of_week_num: INT64 (0 = lunes ... 6 = domingo)
+      is_weekend: BOOL
+      is_holiday: BOOL (feriado nacional)
+      is_pre_holiday: BOOL (día anterior a un feriado)
+      month: INT64
+      year: INT64
+      store_id: STRING
+      store_name: STRING
+      store_key: STRING (nombre de tienda en minúsculas y sin tildes; USAR PARA FILTRAR)
+      city: STRING
+      city_key: STRING (ciudad en minúsculas y sin tildes; USAR PARA FILTRAR)
+      product_id: STRING
+      product_name: STRING
+      product_key: STRING (producto en minúsculas y sin tildes; USAR PARA FILTRAR)
+      product_category: STRING
+      unit_price: FLOAT64 (precio de lista en BOB)
+      exclusive_city: STRING (ciudad exclusiva del producto o NULL)
+      discount_pct: FLOAT64 (0 a 0.25)
+      has_discount: BOOL
+      tickets: INT64 (tickets que incluyeron el producto ese día; NO sumar entre productos)
+      units_sold: INT64
+      gross_revenue: FLOAT64
+      discount_amount: FLOAT64
+      net_revenue: FLOAT64
+  fct_sales:
+    description: Una fila por línea de ticket (sale_id x producto). Usar SOLO para métricas por ticket.
+    grain: [sale_id, product_id]
+    columns:
+      sale_id: STRING (id del ticket)
+      sale_date: DATE
+      store_id: STRING
+      product_id: STRING
+      units_sold: INT64
+      discount_pct: FLOAT64
+      has_discount: BOOL
+      unit_price: FLOAT64
+      gross_revenue: FLOAT64
+      discount_amount: FLOAT64
+      net_revenue: FLOAT64
+  dim_store:
+    description: Tiendas. Unir con fct_sales por store_id.
+    columns: {store_id: STRING, store_name: STRING, store_key: STRING, city: STRING, city_key: STRING}
+  dim_product:
+    description: Productos. Unir con fct_sales por product_id.
+    columns: {product_id: STRING, product_name: STRING, product_key: STRING, product_category: STRING, unit_price: FLOAT64, exclusive_city: STRING}
+  mart_forecast_latest:
+    description: Pronóstico vigente de unidades para los próximos 90 días (modelos XGBoost). Solo fechas futuras.
+    grain: [sale_date, store_key, product_key]
+    columns:
+      sale_date: DATE
+      store_name: STRING
+      store_key: STRING
+      city: STRING
+      city_key: STRING
+      product_name: STRING
+      product_key: STRING
+      product_category: STRING
+      units_predicted: INT64
+      revenue_predicted: FLOAT64 (unidades pronosticadas x precio de lista, sin descuentos)
+      forecast_origin_date: DATE (último día con datos reales que vio el modelo)
+  mart_forecast_vs_actual:
+    description: Pronóstico vs. venta real para días pasados. Sirve para medir la precisión del modelo.
+    grain: [sale_date, store_key, product_key]
+    columns:
+      sale_date: DATE
+      store_key: STRING
+      city_key: STRING
+      product_key: STRING
+      product_category: STRING
+      horizon_days: INT64
+      units_actual: INT64
+      units_predicted: INT64
+      error_units: INT64 (pronóstico - real)
+      abs_error_units: INT64
+      revenue_actual: FLOAT64
+      revenue_predicted: FLOAT64
+
+metrics:
+  - name: net_revenue
+    label: Ventas netas (BOB)
+    table: mart_daily_sales
+    sql: SUM(net_revenue)
+    synonyms: [ventas, ingresos, facturación, facturado, vendió, vendido, revenue, monto vendido, ventas netas, cuánto se vendió]
+    notes: Es la métrica por defecto cuando preguntan "ventas" sin especificar unidades.
+
+  - name: gross_revenue
+    label: Ventas brutas (BOB, antes de descuentos)
+    table: mart_daily_sales
+    sql: SUM(gross_revenue)
+    synonyms: [ventas brutas, ingresos brutos, antes de descuento, precio de lista]
+
+  - name: units_sold
+    label: Unidades vendidas
+    table: mart_daily_sales
+    sql: SUM(units_sold)
+    synonyms: [unidades, cantidad, volumen, piezas, rotación, demanda histórica, cuántas unidades]
+
+  - name: discount_amount
+    label: Monto descontado (BOB)
+    table: mart_daily_sales
+    sql: SUM(discount_amount)
+    synonyms: [descuentos, monto de descuento, cuánto se descontó, promociones costaron]
+
+  - name: discount_rate
+    label: Tasa de descuento (%)
+    table: mart_daily_sales
+    sql: SAFE_DIVIDE(SUM(discount_amount), SUM(gross_revenue))
+    synonyms: [porcentaje de descuento, tasa de descuento, descuento promedio]
+
+  - name: promo_revenue_share
+    label: Participación de ventas en promoción (%)
+    table: mart_daily_sales
+    sql: SAFE_DIVIDE(SUM(IF(has_discount, net_revenue, 0)), SUM(net_revenue))
+    synonyms: [ventas en promoción, peso de promociones, porcentaje con descuento, share promocional]
+
+  - name: avg_realized_price
+    label: Precio promedio realizado (BOB por unidad)
+    table: mart_daily_sales
+    sql: SAFE_DIVIDE(SUM(net_revenue), SUM(units_sold))
+    synonyms: [precio promedio, precio medio, precio efectivo]
+
+  - name: tickets
+    label: Número de tickets (transacciones)
+    table: fct_sales
+    sql: COUNT(DISTINCT sale_id)
+    synonyms: [tickets, transacciones, número de ventas, cantidad de compras, operaciones]
+    notes: Calcular SIEMPRE desde fct_sales (unir dim_store/dim_product para filtrar). No sumar mart_daily_sales.tickets.
+
+  - name: avg_ticket
+    label: Ticket promedio (BOB por ticket)
+    table: fct_sales
+    sql: SAFE_DIVIDE(SUM(net_revenue), COUNT(DISTINCT sale_id))
+    synonyms: [ticket promedio, ticket medio, gasto promedio por compra, valor promedio de compra]
+    notes: Desde fct_sales. Si se filtra por producto, es el monto del producto por ticket que lo incluyó.
+
+  - name: units_per_ticket
+    label: Unidades por ticket
+    table: fct_sales
+    sql: SAFE_DIVIDE(SUM(units_sold), COUNT(DISTINCT sale_id))
+    synonyms: [unidades por ticket, tamaño de canasta, unidades por compra]
+
+  - name: holiday_lift
+    label: Efecto feriado (unidades diarias en feriado vs. días normales)
+    table: mart_daily_sales
+    sql: |
+      -- primero agregar por día, luego comparar promedios
+      WITH d AS (SELECT sale_date, is_holiday, SUM(units_sold) AS u FROM mart_daily_sales GROUP BY 1, 2)
+      SELECT SAFE_DIVIDE(AVG(IF(is_holiday, u, NULL)), AVG(IF(NOT is_holiday, u, NULL))) - 1 AS holiday_lift FROM d
+    synonyms: [efecto feriado, feriados, días festivos, impacto de feriados, antes de feriado]
+    notes: Para "antes de feriado" usar is_pre_holiday en lugar de is_holiday.
+
+  - name: growth_pct
+    label: Crecimiento entre dos periodos (%)
+    table: mart_daily_sales
+    sql: SAFE_DIVIDE(SUM(IF(<periodo_actual>, net_revenue, 0)), SUM(IF(<periodo_anterior>, net_revenue, 0))) - 1
+    synonyms: [crecimiento, creció, variación, comparado con, vs año pasado, interanual, mes anterior]
+    notes: Reemplazar <periodo_actual> y <periodo_anterior> por condiciones de fecha. Filtrar el WHERE a ambos periodos.
+
+  - name: forecast_units
+    label: Unidades pronosticadas
+    table: mart_forecast_latest
+    sql: SUM(units_predicted)
+    synonyms: [pronóstico, predicción, demanda futura, proyección, próxima semana, próximo mes, esperamos vender, forecast]
+
+  - name: forecast_revenue
+    label: Ventas pronosticadas (BOB, a precio de lista)
+    table: mart_forecast_latest
+    sql: SUM(revenue_predicted)
+    synonyms: [ventas esperadas, ingresos proyectados, facturación futura]
+
+  - name: forecast_wmape
+    label: Error del pronóstico (wMAPE, %)
+    table: mart_forecast_vs_actual
+    sql: SAFE_DIVIDE(SUM(abs_error_units), SUM(units_actual))
+    synonyms: [precisión del pronóstico, error del modelo, qué tan bueno es el pronóstico, acierto, MAPE]
+
+# Questions about these concepts CANNOT be answered: the data does not exist.
+unsupported:
+  - concept: margen, utilidad, ganancia, rentabilidad, costo, markup
+    reason: No hay datos de costos; solo precios de venta.
+  - concept: clientes, cliente frecuente, recompra, retención, segmentos de clientes
+    reason: Los tickets no identifican al cliente.
+  - concept: inventario, stock, quiebres de stock, reposición
+    reason: No hay datos de inventario.
+  - concept: empleados, vendedores, horarios, direcciones, ubicación exacta de tiendas
+    reason: No hay datos operativos de las tiendas.
+  - concept: competencia, precios de la competencia, mercado
+    reason: Solo hay datos internos de Mayora.
+  - concept: hora del día, por hora
+    reason: Las ventas solo tienen fecha, no hora.

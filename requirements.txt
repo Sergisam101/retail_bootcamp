@@ -1,0 +1,13 @@
+# Agent + Streamlit app (Python 3.10+). Airflow/dbt/ML deps live in orchestration/.
+langgraph~=1.2
+langchain-core~=1.7
+langchain-openai~=1.7
+sqlglot~=30.41
+google-cloud-bigquery~=3.47
+db-dtypes
+pyarrow
+pandas~=2.3
+pyyaml
+python-dotenv
+streamlit~=1.65
+pytest~=9.2

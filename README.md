@@ -70,10 +70,36 @@ dbt build          # models + tests
 dbt docs generate && dbt docs serve
 ```
 
-### 4. GenAI assistant (v1, being rebuilt)
+### 4. Ask the Data — GenAI assistant (v2)
 ```bash
-streamlit run genai_assistant/app.py
+python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Python 3.10+
+cp .env.example .env          # add GEMINI_API_KEY and/or GROQ_API_KEY (free tiers)
+# read-only service account key (BigQuery Data Viewer + Job User) -> credentials/assistant-sa.json
+streamlit run app/streamlit_app.py
+pytest -q                     # 41 tests, no API calls
 ```
+
+The v1 assistant (`genai_assistant/`) is kept unchanged as the evaluation baseline.
+
+## Ask the Data — how the agent works
+
+```
+question ─► retrieve ─► plan (LLM) ──sql──► validate ──► execute ──► answer (LLM)
+            metrics.yaml   │  ▲            sqlglot +      BigQuery     only numbers
+            synonyms (es)  │  └── retry with the error ── dry-run ◄──┘ from the result
+                           └─ chat / refuse (no data for margins, customers, stock…)
+```
+
+* **Semantic layer** ([semantic/metrics.yaml](semantic/metrics.yaml)): 15 official metrics (net revenue,
+  tickets, average ticket, promo share, holiday lift, forecast, forecast wMAPE…), each with one SQL
+  definition and Spanish synonyms, plus the concepts that **cannot** be answered (no cost, customer or
+  inventory data) so the agent refuses instead of inventing.
+* **Guardrails**: single read-only `SELECT`, only `retail_marts` tables, forced `LIMIT`, BigQuery dry-run
+  with a 200 MB cap, and a read-only service account (writes are denied by IAM as a second barrier).
+* **Self-correction**: BigQuery errors are fed back to the model (up to 3 attempts).
+* **Relative dates** ("last month") are anchored to the last day with data, not the real calendar.
+* **Models** via OpenAI-compatible APIs: Gemini (`gemini-3.5-flash-lite`) and open-source models on Groq
+  (`qwen/qwen3.8-27b`, `openai/gpt-oss-120b`). Each answer logs latency, tokens (incl. reasoning) and bytes scanned.
 
 ---
 
@@ -87,16 +113,20 @@ streamlit run genai_assistant/app.py
 
 ## Roadmap
 - [x] **Week 1** — repo cleanup, dbt replaces PySpark, Airflow in Docker, forecast fix
-- [ ] **Week 2** — semantic layer (`metrics.yaml`) + LangGraph agent with SQL validation; Gemini and open-source models via API
+- [x] **Week 2** — semantic layer (`metrics.yaml`) + LangGraph agent with SQL validation; Gemini and open-source models via API
 - [ ] **Week 3** — ~100-question evaluation set, v1 vs. v2 and model comparison, weekly eval DAG
 - [ ] **Week 4** — deployed app, results write-up, demo video
 
 ## Repository layout
 ```
+agent/            LangGraph text-to-SQL agent (semantic retrieval, SQL guard, BigQuery, LLM factory)
+app/              Streamlit chat for the agent
+semantic/         metrics.yaml — the semantic layer
+tests/            pytest suite (guard, retrieval, graph routing with fakes)
 pipelines/        ingestion + forecast (Python, run by Airflow)
 dbt/              dbt project (models, tests, macros)
 orchestration/    Dockerfile, docker-compose, DAGs
-genai_assistant/  Streamlit + LangChain assistant (v1)
+genai_assistant/  v1 assistant (baseline for the evaluation)
 ml/models/        180 trained XGBoost models (.pkl) — store × product
 ml/notebooks/     training notebooks (archive/ = older iterations)
 data_synthetic/   notebooks that generated the 2020–2026 history
