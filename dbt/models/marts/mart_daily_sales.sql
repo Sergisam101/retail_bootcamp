@@ -24,6 +24,7 @@ select
     p.product_key,
     p.product_category,
     p.unit_price,
+    p.exclusive_city,
     max(f.discount_pct)               as discount_pct,
     logical_or(f.has_discount)        as has_discount,
     count(distinct f.sale_id)         as tickets,
@@ -35,4 +36,4 @@ from {{ ref('fct_sales') }} f
 join {{ ref('dim_store') }}   st using (store_id)
 join {{ ref('dim_product') }} p  using (product_id)
 join {{ ref('dim_date') }}    d  using (sale_date)
-group by 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18
+group by 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19

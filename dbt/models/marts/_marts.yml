@@ -69,6 +69,8 @@ models:
         description: Revenue given away through promotions.
       - name: net_revenue
         description: Revenue after discounts. This is "ventas" / "ingresos" for the business.
+      - name: exclusive_city
+        description: City where the product is exclusively sold; null if sold everywhere.
 
   - name: mart_forecast_vs_actual
     description: Actual vs. forecast units per day, store and product, using the shortest-horizon forecast.

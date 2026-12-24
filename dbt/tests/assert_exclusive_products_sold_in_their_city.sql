@@ -1,6 +1,6 @@
 -- Business rule: city-exclusive products must never appear in other cities.
-select d.sale_date, d.city_key, d.product_key
-from {{ ref('mart_daily_sales') }} d
-join {{ ref('dim_product') }} p using (product_id)
-where p.exclusive_city is not null
-  and d.city_key != p.exclusive_city
+-- Reads a single model so the test runs right after mart_daily_sales is built.
+select sale_date, city_key, product_key, exclusive_city
+from {{ ref('mart_daily_sales') }}
+where exclusive_city is not null
+  and city_key != exclusive_city
