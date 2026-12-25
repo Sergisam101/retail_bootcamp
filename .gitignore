@@ -27,3 +27,8 @@ dbt/.user.yml
 
 # Local tooling
 .claude/
+
+# Weekly eval copies written by the Airflow DAG
+eval/results/weekly/
+# Eval run logs (results live in the .jsonl files)
+eval/results/*.log

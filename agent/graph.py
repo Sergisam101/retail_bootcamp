@@ -75,8 +75,12 @@ def parse_plan(text: str) -> dict:
 
 
 class AskTheData:
-    def __init__(self, llm, warehouse: Warehouse, semantic: SemanticLayer | None = None):
+    def __init__(self, llm, warehouse: Warehouse, semantic: SemanticLayer | None = None,
+                 use_semantic: bool = True, max_attempts: int | None = None):
+        """use_semantic / max_attempts exist for the evaluation ablations."""
         self.llm = llm
+        self.use_semantic = use_semantic
+        self.max_attempts = max_attempts or config.MAX_SQL_ATTEMPTS
         self.wh = warehouse
         self.sem = semantic or get_semantic_layer()
         self.first_day, self.last_day = warehouse.data_range()
@@ -99,16 +103,16 @@ class AskTheData:
         return text, u
 
     def _plan_messages(self, state: State) -> list:
-        metrics = [m for m in self.sem.metrics if m.name in state["metrics"]]
+        metrics = [m for m in self.sem.metrics if m.name in state["metrics"]] if self.use_semantic else []
         unsupported = ""
-        if state.get("unsupported"):
+        if state.get("unsupported") and self.use_semantic:
             unsupported = "ATENCIÓN, esta pregunta menciona conceptos sin datos: " + "; ".join(state["unsupported"])
         system = prompts.PLAN_SYSTEM.format(
             first_day=self.first_day, last_day=self.last_day,
             tables=self.sem.tables_context(self.wh.project, self.wh.dataset),
             cities=", ".join(self.values["cities"]), stores=", ".join(self.values["stores"]),
             categories=", ".join(self.values["categories"]), products=", ".join(self.values["products"]),
-            metrics=self.sem.metrics_context(metrics), unsupported=unsupported,
+            metrics=self.sem.metrics_context(metrics) if metrics else "(no disponible)", unsupported=unsupported,
         )
         msgs = [SystemMessage(system)]
         for role, content in state.get("history", [])[-6:]:
@@ -187,13 +191,13 @@ class AskTheData:
         if state["action"] == "sql":
             return "validate"
         if state["action"] == "error":
-            return "plan" if state["attempts"] < config.MAX_SQL_ATTEMPTS else "give_up"
+            return "plan" if state["attempts"] < self.max_attempts else "give_up"
         return END
 
     def _after_check(self, state: State, ok: str) -> str:
         if not state.get("error"):
             return ok
-        return "plan" if state["attempts"] < config.MAX_SQL_ATTEMPTS else "give_up"
+        return "plan" if state["attempts"] < self.max_attempts else "give_up"
 
     def _build(self):
         g = StateGraph(State)

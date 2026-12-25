@@ -1,0 +1,525 @@
+# Ask the Data evaluation set. {T} = `<project>.retail_marts`.
+# expected: sql | refuse | chat | refuse_or_empty (no data exists: refusing or returning no rows are both correct)
+# compare:  scalar (one number) | set (rows, any order) | ordered (rows in order) | top1 (first row must match)
+# Fixed dates are used where possible so v1 (whose tables end on 2025-10-13) is compared fairly.
+
+# ───────────── EASY: one table, simple filters (25) ─────────────
+- id: e01
+  category: easy
+  question: ¿Cuánto vendió Mayora en total en 2024?
+  compare: scalar
+  gold: SELECT SUM(net_revenue) FROM {T}.mart_daily_sales WHERE year = 2024
+- id: e02
+  category: easy
+  question: ¿Cuántas unidades se vendieron en 2023?
+  compare: scalar
+  gold: SELECT SUM(units_sold) FROM {T}.mart_daily_sales WHERE year = 2023
+- id: e03
+  category: easy
+  question: ¿Cuáles fueron las ventas netas de La Paz en agosto de 2025?
+  compare: scalar
+  gold: SELECT SUM(net_revenue) FROM {T}.mart_daily_sales WHERE city_key = 'la paz' AND sale_date BETWEEN '2025-08-01' AND '2025-08-31'
+- id: e04
+  category: easy
+  question: ¿Cuánto vendió Santa Cruz en el primer semestre de 2025?
+  compare: scalar
+  gold: SELECT SUM(net_revenue) FROM {T}.mart_daily_sales WHERE city_key = 'santa cruz' AND sale_date BETWEEN '2025-01-01' AND '2025-06-30'
+- id: e05
+  category: easy
+  question: ¿Cuántas unidades de té helado se vendieron en 2024?
+  compare: scalar
+  gold: SELECT SUM(units_sold) FROM {T}.mart_daily_sales WHERE product_key = 'te helado' AND year = 2024
+- id: e06
+  category: easy
+  question: Ventas netas de la tienda Achumani en septiembre de 2025
+  compare: scalar
+  gold: SELECT SUM(net_revenue) FROM {T}.mart_daily_sales WHERE store_key = 'achumani' AND sale_date BETWEEN '2025-09-01' AND '2025-09-30'
+- id: e07
+  category: easy
+  question: ¿Cuánto se vendió de café instantáneo en Cochabamba durante 2024?
+  compare: scalar
+  gold: SELECT SUM(net_revenue) FROM {T}.mart_daily_sales WHERE product_key = 'cafe instantaneo' AND city_key = 'cochabamba' AND year = 2024
+- id: e08
+  category: easy
+  question: ¿Cuál fue el monto total de descuentos otorgados en 2024?
+  compare: scalar
+  gold: SELECT SUM(discount_amount) FROM {T}.mart_daily_sales WHERE year = 2024
+- id: e09
+  category: easy
+  question: ¿Cuáles fueron las ventas brutas, antes de descuentos, en 2023?
+  compare: scalar
+  gold: SELECT SUM(gross_revenue) FROM {T}.mart_daily_sales WHERE year = 2023
+- id: e10
+  category: easy
+  question: ¿Cuánto vendió cada ciudad en 2024?
+  compare: set
+  gold: SELECT city_key, SUM(net_revenue) FROM {T}.mart_daily_sales WHERE year = 2024 GROUP BY 1
+- id: e11
+  category: easy
+  question: Ventas netas por categoría de producto entre enero y septiembre de 2025
+  compare: set
+  gold: SELECT product_category, SUM(net_revenue) FROM {T}.mart_daily_sales WHERE sale_date BETWEEN '2025-01-01' AND '2025-09-30' GROUP BY 1
+- id: e12
+  category: easy
+  question: ¿Cuántas unidades vendió cada tienda de La Paz en julio de 2025?
+  compare: set
+  gold: SELECT store_key, SUM(units_sold) FROM {T}.mart_daily_sales WHERE city_key = 'la paz' AND sale_date BETWEEN '2025-07-01' AND '2025-07-31' GROUP BY 1
+- id: e13
+  category: easy
+  question: ¿Cuánto vendió Mayora cada año entre 2020 y 2024?
+  compare: set
+  gold: SELECT year, SUM(net_revenue) FROM {T}.mart_daily_sales WHERE year BETWEEN 2020 AND 2024 GROUP BY 1
+- id: e14
+  category: easy
+  question: ¿Cuánto se vendió de leche de soya en 2024?
+  compare: scalar
+  gold: SELECT SUM(net_revenue) FROM {T}.mart_daily_sales WHERE product_key = 'leche de soya' AND year = 2024
+- id: e15
+  category: easy
+  question: ¿Cuántas unidades de jugo multifruta se vendieron en Cochabamba en marzo de 2025?
+  compare: scalar
+  gold: SELECT SUM(units_sold) FROM {T}.mart_daily_sales WHERE product_key = 'jugo multifruta' AND city_key = 'cochabamba' AND sale_date BETWEEN '2025-03-01' AND '2025-03-31'
+- id: e16
+  category: easy
+  question: ¿Cuántas tiendas tiene Mayora en cada ciudad?
+  compare: set
+  gold: SELECT city_key, COUNT(*) FROM {T}.dim_store GROUP BY 1
+- id: e17
+  category: easy
+  question: ¿Cuál es el precio de lista del cereal en caja?
+  compare: scalar
+  gold: SELECT unit_price FROM {T}.dim_product WHERE product_key = 'cereal en caja'
+- id: e18
+  category: easy
+  question: ¿Qué productos son exclusivos de alguna ciudad y de cuál?
+  compare: set
+  gold: SELECT product_key, exclusive_city FROM {T}.dim_product WHERE exclusive_city IS NOT NULL
+- id: e19
+  category: easy
+  question: Ventas netas del 1 de mayo de 2025
+  compare: scalar
+  gold: SELECT SUM(net_revenue) FROM {T}.mart_daily_sales WHERE sale_date = '2025-05-01'
+- id: e20
+  category: easy
+  question: ¿Cuántas unidades de agua embotellada vendió Urubó entre enero y septiembre de 2025?
+  compare: scalar
+  gold: SELECT SUM(units_sold) FROM {T}.mart_daily_sales WHERE store_key = 'urubo' AND product_key = 'agua embotellada' AND sale_date BETWEEN '2025-01-01' AND '2025-09-30'
+- id: e21
+  category: easy
+  question: ¿Cuánto vendieron los snacks en Santa Cruz en 2024?
+  compare: scalar
+  gold: SELECT SUM(net_revenue) FROM {T}.mart_daily_sales WHERE product_category = 'snack' AND city_key = 'santa cruz' AND year = 2024
+- id: e22
+  category: easy
+  question: Ventas netas mensuales de 2024
+  compare: set
+  gold: SELECT month, SUM(net_revenue) FROM {T}.mart_daily_sales WHERE year = 2024 GROUP BY 1
+- id: e23
+  category: easy
+  question: ¿Cuántas unidades de energizante se vendieron en El Alto en 2024?
+  compare: scalar
+  gold: SELECT SUM(units_sold) FROM {T}.mart_daily_sales WHERE store_key = 'el alto' AND product_key = 'energizante' AND year = 2024
+- id: e24
+  category: easy
+  question: ¿Cuánto vendieron los lácteos en total en 2023?
+  compare: scalar
+  gold: SELECT SUM(net_revenue) FROM {T}.mart_daily_sales WHERE product_category = 'lácteo' AND year = 2023
+- id: e25
+  category: easy
+  question: ¿Cuál fue el monto descontado en promociones en Cochabamba entre enero y septiembre de 2025?
+  compare: scalar
+  gold: SELECT SUM(discount_amount) FROM {T}.mart_daily_sales WHERE city_key = 'cochabamba' AND sale_date BETWEEN '2025-01-01' AND '2025-09-30'
+
+# ───────────── MEDIUM: rankings, rates, comparisons (25) ─────────────
+- id: m01
+  category: medium
+  question: ¿Qué tienda vendió más en septiembre de 2025?
+  compare: top1
+  gold: SELECT store_key, SUM(net_revenue) v FROM {T}.mart_daily_sales WHERE sale_date BETWEEN '2025-09-01' AND '2025-09-30' GROUP BY 1 ORDER BY v DESC LIMIT 5
+- id: m02
+  category: medium
+  question: ¿Cuál fue el producto más vendido en unidades en 2024?
+  compare: top1
+  gold: SELECT product_key, SUM(units_sold) u FROM {T}.mart_daily_sales WHERE year = 2024 GROUP BY 1 ORDER BY u DESC LIMIT 5
+- id: m03
+  category: medium
+  question: ¿Qué producto generó menos ventas netas en 2024?
+  compare: top1
+  gold: SELECT product_key, SUM(net_revenue) v FROM {T}.mart_daily_sales WHERE year = 2024 GROUP BY 1 ORDER BY v ASC LIMIT 5
+- id: m04
+  category: medium
+  question: Top 3 productos por ventas netas en Santa Cruz entre enero y septiembre de 2025
+  compare: ordered
+  gold: SELECT product_key, SUM(net_revenue) v FROM {T}.mart_daily_sales WHERE city_key = 'santa cruz' AND sale_date BETWEEN '2025-01-01' AND '2025-09-30' GROUP BY 1 ORDER BY v DESC LIMIT 3
+- id: m05
+  category: medium
+  question: Ranking de tiendas por ventas netas en 2024, de mayor a menor
+  compare: ordered
+  gold: SELECT store_key, SUM(net_revenue) v FROM {T}.mart_daily_sales WHERE year = 2024 GROUP BY 1 ORDER BY v DESC
+- id: m06
+  category: medium
+  question: ¿Qué ciudad tuvo más unidades vendidas en el segundo trimestre de 2025?
+  compare: top1
+  gold: SELECT city_key, SUM(units_sold) u FROM {T}.mart_daily_sales WHERE sale_date BETWEEN '2025-04-01' AND '2025-06-30' GROUP BY 1 ORDER BY u DESC
+- id: m07
+  category: medium
+  question: ¿Qué porcentaje de las ventas de 2024 se hizo con descuento?
+  compare: scalar
+  gold: SELECT SAFE_DIVIDE(SUM(IF(has_discount, net_revenue, 0)), SUM(net_revenue)) FROM {T}.mart_daily_sales WHERE year = 2024
+- id: m08
+  category: medium
+  question: ¿Cuál fue la tasa de descuento promedio en 2024?
+  compare: scalar
+  gold: SELECT SAFE_DIVIDE(SUM(discount_amount), SUM(gross_revenue)) FROM {T}.mart_daily_sales WHERE year = 2024
+- id: m09
+  category: medium
+  question: ¿Cuál fue el precio promedio realizado por unidad en 2024?
+  compare: scalar
+  gold: SELECT SAFE_DIVIDE(SUM(net_revenue), SUM(units_sold)) FROM {T}.mart_daily_sales WHERE year = 2024
+- id: m10
+  category: medium
+  question: ¿Qué mes de 2024 tuvo las mayores ventas netas?
+  compare: top1
+  gold: SELECT month, SUM(net_revenue) v FROM {T}.mart_daily_sales WHERE year = 2024 GROUP BY 1 ORDER BY v DESC
+- id: m11
+  category: medium
+  question: ¿Qué día de la semana se vende más en promedio?
+  compare: top1
+  gold: |
+    WITH d AS (SELECT sale_date, day_of_week, SUM(net_revenue) v FROM {T}.mart_daily_sales GROUP BY 1, 2)
+    SELECT day_of_week, AVG(v) FROM d GROUP BY 1 ORDER BY 2 DESC
+- id: m12
+  category: medium
+  question: ¿Las ventas promedio por día son mayores en fin de semana o entre semana?
+  compare: set
+  gold: |
+    WITH d AS (SELECT sale_date, is_weekend, SUM(net_revenue) v FROM {T}.mart_daily_sales GROUP BY 1, 2)
+    SELECT is_weekend, AVG(v) FROM d GROUP BY 1
+- id: m13
+  category: medium
+  question: ¿Qué categoría tuvo la mayor participación de ventas en promoción en 2024?
+  compare: top1
+  gold: SELECT product_category, SAFE_DIVIDE(SUM(IF(has_discount, net_revenue, 0)), SUM(net_revenue)) s FROM {T}.mart_daily_sales WHERE year = 2024 GROUP BY 1 ORDER BY s DESC
+- id: m14
+  category: medium
+  question: Ventas netas de La Paz, Cochabamba y Santa Cruz en septiembre de 2025, ordenadas de mayor a menor
+  compare: ordered
+  gold: SELECT city_key, SUM(net_revenue) v FROM {T}.mart_daily_sales WHERE sale_date BETWEEN '2025-09-01' AND '2025-09-30' GROUP BY 1 ORDER BY v DESC
+- id: m15
+  category: medium
+  question: ¿Cuál es la tienda con menos unidades vendidas en 2024?
+  compare: top1
+  gold: SELECT store_key, SUM(units_sold) u FROM {T}.mart_daily_sales WHERE year = 2024 GROUP BY 1 ORDER BY u ASC LIMIT 5
+- id: m16
+  category: medium
+  question: ¿Qué producto de la categoría bebida vendió más unidades en Cochabamba entre enero y septiembre de 2025?
+  compare: top1
+  gold: SELECT product_key, SUM(units_sold) u FROM {T}.mart_daily_sales WHERE product_category = 'bebida' AND city_key = 'cochabamba' AND sale_date BETWEEN '2025-01-01' AND '2025-09-30' GROUP BY 1 ORDER BY u DESC LIMIT 5
+- id: m17
+  category: medium
+  question: ¿Cuántos días con al menos una venta en promoción hubo para galletas de chocolate en La Paz en 2024?
+  compare: scalar
+  gold: SELECT COUNT(DISTINCT sale_date) FROM {T}.mart_daily_sales WHERE product_key = 'galletas de chocolate' AND city_key = 'la paz' AND year = 2024 AND has_discount
+- id: m18
+  category: medium
+  question: ¿Cuál fue el día con mayores ventas netas en 2024?
+  compare: top1
+  gold: SELECT sale_date, SUM(net_revenue) v FROM {T}.mart_daily_sales WHERE year = 2024 GROUP BY 1 ORDER BY v DESC LIMIT 5
+- id: m19
+  category: medium
+  question: ¿Qué ciudad tuvo el mayor precio promedio realizado por unidad entre enero y septiembre de 2025?
+  compare: top1
+  gold: SELECT city_key, SAFE_DIVIDE(SUM(net_revenue), SUM(units_sold)) p FROM {T}.mart_daily_sales WHERE sale_date BETWEEN '2025-01-01' AND '2025-09-30' GROUP BY 1 ORDER BY p DESC
+- id: m20
+  category: medium
+  question: Unidades vendidas por categoría en el último trimestre de 2024
+  compare: set
+  gold: SELECT product_category, SUM(units_sold) FROM {T}.mart_daily_sales WHERE sale_date BETWEEN '2024-10-01' AND '2024-12-31' GROUP BY 1
+- id: m21
+  category: medium
+  question: ¿Cuánto vendió cada tienda de Santa Cruz en agosto de 2025?
+  compare: set
+  gold: SELECT store_key, SUM(net_revenue) FROM {T}.mart_daily_sales WHERE city_key = 'santa cruz' AND sale_date BETWEEN '2025-08-01' AND '2025-08-31' GROUP BY 1
+- id: m22
+  category: medium
+  question: ¿Qué porcentaje de las ventas de 2024 aportó Santa Cruz?
+  compare: scalar
+  gold: SELECT SAFE_DIVIDE(SUM(IF(city_key = 'santa cruz', net_revenue, 0)), SUM(net_revenue)) FROM {T}.mart_daily_sales WHERE year = 2024
+- id: m23
+  category: medium
+  question: ¿Qué producto tuvo la mayor tasa de descuento en 2024?
+  compare: top1
+  gold: SELECT product_key, SAFE_DIVIDE(SUM(discount_amount), SUM(gross_revenue)) r FROM {T}.mart_daily_sales WHERE year = 2024 GROUP BY 1 ORDER BY r DESC LIMIT 5
+- id: m24
+  category: medium
+  question: Ventas netas trimestrales de 2024
+  compare: set
+  gold: SELECT EXTRACT(QUARTER FROM sale_date), SUM(net_revenue) FROM {T}.mart_daily_sales WHERE year = 2024 GROUP BY 1
+- id: m25
+  category: medium
+  question: ¿Cuál fue el promedio diario de unidades vendidas en 2024?
+  compare: scalar
+  gold: |
+    WITH d AS (SELECT sale_date, SUM(units_sold) u FROM {T}.mart_daily_sales WHERE year = 2024 GROUP BY 1)
+    SELECT AVG(u) FROM d
+
+# ───────────── HARD: tickets, growth, holidays, forecast (25) ─────────────
+- id: h01
+  category: hard
+  question: ¿Cuál fue el ticket promedio por ciudad en 2024?
+  compare: set
+  gold: |
+    SELECT s.city_key, SAFE_DIVIDE(SUM(f.net_revenue), COUNT(DISTINCT f.sale_id))
+    FROM {T}.fct_sales f JOIN {T}.dim_store s USING (store_id)
+    WHERE f.sale_date BETWEEN '2024-01-01' AND '2024-12-31' GROUP BY 1
+- id: h02
+  category: hard
+  question: ¿Cuántos tickets se registraron en 2024?
+  compare: scalar
+  gold: SELECT COUNT(DISTINCT sale_id) FROM {T}.fct_sales WHERE sale_date BETWEEN '2024-01-01' AND '2024-12-31'
+- id: h03
+  category: hard
+  question: ¿Cuál fue el ticket promedio de toda la empresa entre enero y septiembre de 2025?
+  compare: scalar
+  gold: SELECT SAFE_DIVIDE(SUM(net_revenue), COUNT(DISTINCT sale_id)) FROM {T}.fct_sales WHERE sale_date BETWEEN '2025-01-01' AND '2025-09-30'
+- id: h04
+  category: hard
+  question: ¿Cuántas unidades se venden en promedio por ticket en Santa Cruz en 2024?
+  compare: scalar
+  gold: |
+    SELECT SAFE_DIVIDE(SUM(f.units_sold), COUNT(DISTINCT f.sale_id))
+    FROM {T}.fct_sales f JOIN {T}.dim_store s USING (store_id)
+    WHERE s.city_key = 'santa cruz' AND f.sale_date BETWEEN '2024-01-01' AND '2024-12-31'
+- id: h05
+  category: hard
+  question: ¿Qué tienda tuvo más tickets en 2024?
+  compare: top1
+  gold: |
+    SELECT s.store_key, COUNT(DISTINCT f.sale_id) t
+    FROM {T}.fct_sales f JOIN {T}.dim_store s USING (store_id)
+    WHERE f.sale_date BETWEEN '2024-01-01' AND '2024-12-31' GROUP BY 1 ORDER BY t DESC LIMIT 5
+- id: h06
+  category: hard
+  question: ¿En cuántos tickets de 2024 se compró pan de molde?
+  compare: scalar
+  gold: |
+    SELECT COUNT(DISTINCT f.sale_id) FROM {T}.fct_sales f JOIN {T}.dim_product p USING (product_id)
+    WHERE p.product_key = 'pan de molde' AND f.sale_date BETWEEN '2024-01-01' AND '2024-12-31'
+- id: h07
+  category: hard
+  question: ¿Cuánto crecieron las ventas netas de 2024 respecto a 2023, en porcentaje?
+  compare: scalar
+  gold: SELECT SAFE_DIVIDE(SUM(IF(year = 2024, net_revenue, 0)), SUM(IF(year = 2023, net_revenue, 0))) - 1 FROM {T}.mart_daily_sales WHERE year IN (2023, 2024)
+- id: h08
+  category: hard
+  question: ¿Qué ciudad creció más en ventas netas en 2024 frente a 2023?
+  compare: top1
+  gold: |
+    SELECT city_key, SAFE_DIVIDE(SUM(IF(year = 2024, net_revenue, 0)), SUM(IF(year = 2023, net_revenue, 0))) - 1 g
+    FROM {T}.mart_daily_sales WHERE year IN (2023, 2024) GROUP BY 1 ORDER BY g DESC
+- id: h09
+  category: hard
+  question: Crecimiento de ventas netas de septiembre de 2025 frente a septiembre de 2024
+  compare: scalar
+  gold: |
+    SELECT SAFE_DIVIDE(SUM(IF(sale_date BETWEEN '2025-09-01' AND '2025-09-30', net_revenue, 0)),
+                       SUM(IF(sale_date BETWEEN '2024-09-01' AND '2024-09-30', net_revenue, 0))) - 1
+    FROM {T}.mart_daily_sales WHERE sale_date BETWEEN '2024-09-01' AND '2024-09-30' OR sale_date BETWEEN '2025-09-01' AND '2025-09-30'
+- id: h10
+  category: hard
+  question: ¿Qué categoría creció más en unidades entre el primer semestre de 2024 y el primer semestre de 2025?
+  compare: top1
+  gold: |
+    SELECT product_category,
+      SAFE_DIVIDE(SUM(IF(sale_date BETWEEN '2025-01-01' AND '2025-06-30', units_sold, 0)),
+                  SUM(IF(sale_date BETWEEN '2024-01-01' AND '2024-06-30', units_sold, 0))) - 1 g
+    FROM {T}.mart_daily_sales
+    WHERE sale_date BETWEEN '2024-01-01' AND '2024-06-30' OR sale_date BETWEEN '2025-01-01' AND '2025-06-30'
+    GROUP BY 1 ORDER BY g DESC
+- id: h11
+  category: hard
+  question: ¿Cómo cambian las unidades diarias en los feriados frente a los días normales? Dame el porcentaje
+  compare: scalar
+  gold: |
+    WITH d AS (SELECT sale_date, is_holiday, SUM(units_sold) u FROM {T}.mart_daily_sales GROUP BY 1, 2)
+    SELECT SAFE_DIVIDE(AVG(IF(is_holiday, u, NULL)), AVG(IF(NOT is_holiday, u, NULL))) - 1 FROM d
+- id: h12
+  category: hard
+  question: ¿Cuánto aumentan las unidades diarias el día antes de un feriado, en porcentaje?
+  compare: scalar
+  gold: |
+    WITH d AS (SELECT sale_date, is_pre_holiday, SUM(units_sold) u FROM {T}.mart_daily_sales GROUP BY 1, 2)
+    SELECT SAFE_DIVIDE(AVG(IF(is_pre_holiday, u, NULL)), AVG(IF(NOT is_pre_holiday, u, NULL))) - 1 FROM d
+- id: h13
+  category: hard
+  question: ¿Cuántas unidades de té helado esperamos vender en Santa Cruz entre el 16 y el 31 de octubre de 2025?
+  compare: scalar
+  gold: SELECT SUM(units_predicted) FROM {T}.mart_forecast_latest WHERE product_key = 'te helado' AND city_key = 'santa cruz' AND sale_date BETWEEN '2025-10-16' AND '2025-10-31'
+- id: h14
+  category: hard
+  question: ¿Cuál es el pronóstico de unidades por ciudad para noviembre de 2025?
+  compare: set
+  gold: SELECT city_key, SUM(units_predicted) FROM {T}.mart_forecast_latest WHERE sale_date BETWEEN '2025-11-01' AND '2025-11-30' GROUP BY 1
+- id: h15
+  category: hard
+  question: ¿Qué producto tiene el mayor pronóstico de ventas, en bolivianos, para diciembre de 2025?
+  compare: top1
+  gold: SELECT product_key, SUM(revenue_predicted) r FROM {T}.mart_forecast_latest WHERE sale_date BETWEEN '2025-12-01' AND '2025-12-31' GROUP BY 1 ORDER BY r DESC LIMIT 5
+- id: h16
+  category: hard
+  question: ¿Qué tan preciso ha sido el pronóstico? Dame el error porcentual ponderado (wMAPE) general
+  compare: scalar
+  gold: SELECT SAFE_DIVIDE(SUM(abs_error_units), SUM(units_actual)) FROM {T}.mart_forecast_vs_actual
+- id: h17
+  category: hard
+  question: ¿En qué ciudad el pronóstico tiene más error (wMAPE)?
+  compare: top1
+  gold: SELECT city_key, SAFE_DIVIDE(SUM(abs_error_units), SUM(units_actual)) w FROM {T}.mart_forecast_vs_actual GROUP BY 1 ORDER BY w DESC
+- id: h18
+  category: hard
+  question: ¿El pronóstico tiende a sobrestimar o subestimar? Dame el sesgo como porcentaje de las unidades reales
+  compare: scalar
+  gold: SELECT SAFE_DIVIDE(SUM(error_units), SUM(units_actual)) FROM {T}.mart_forecast_vs_actual
+- id: h19
+  category: hard
+  question: ¿Cuál fue la venta neta promedio por día de cada tienda en 2024?
+  compare: set
+  gold: |
+    WITH d AS (SELECT store_key, sale_date, SUM(net_revenue) v FROM {T}.mart_daily_sales WHERE year = 2024 GROUP BY 1, 2)
+    SELECT store_key, AVG(v) FROM d GROUP BY 1
+- id: h20
+  category: hard
+  question: ¿Qué tienda de Cochabamba tuvo el ticket promedio más alto entre enero y septiembre de 2025?
+  compare: top1
+  gold: |
+    SELECT s.store_key, SAFE_DIVIDE(SUM(f.net_revenue), COUNT(DISTINCT f.sale_id)) t
+    FROM {T}.fct_sales f JOIN {T}.dim_store s USING (store_id)
+    WHERE s.city_key = 'cochabamba' AND f.sale_date BETWEEN '2025-01-01' AND '2025-09-30'
+    GROUP BY 1 ORDER BY t DESC
+- id: h21
+  category: hard
+  question: ¿En qué mes de 2024 hubo más tickets?
+  compare: top1
+  gold: SELECT EXTRACT(MONTH FROM sale_date) m, COUNT(DISTINCT sale_id) t FROM {T}.fct_sales WHERE sale_date BETWEEN '2024-01-01' AND '2024-12-31' GROUP BY 1 ORDER BY t DESC
+- id: h22
+  category: hard
+  question: En Santa Cruz, ¿el agua embotellada, el té helado y el refresco de cola (juntos) venden más unidades por día en verano (noviembre a marzo) que en invierno (junio a agosto)? Dame ambos promedios diarios para 2024
+  compare: set
+  gold: |
+    WITH d AS (
+      SELECT sale_date, SUM(units_sold) u FROM {T}.mart_daily_sales
+      WHERE city_key = 'santa cruz' AND product_key IN ('agua embotellada', 'te helado', 'refresco de cola') AND year = 2024
+      GROUP BY 1)
+    SELECT IF(EXTRACT(MONTH FROM sale_date) IN (11, 12, 1, 2, 3), 'verano', 'invierno') temporada, AVG(u)
+    FROM d WHERE EXTRACT(MONTH FROM sale_date) IN (11, 12, 1, 2, 3, 6, 7, 8) GROUP BY 1
+- id: h23
+  category: hard
+  question: ¿Cuál fue el ticket promedio de los tickets que incluyeron algún producto con descuento en 2024?
+  compare: scalar
+  gold: |
+    WITH t AS (SELECT sale_id, SUM(net_revenue) v, LOGICAL_OR(has_discount) d FROM {T}.fct_sales
+               WHERE sale_date BETWEEN '2024-01-01' AND '2024-12-31' GROUP BY 1)
+    SELECT AVG(v) FROM t WHERE d
+- id: h24
+  category: hard
+  question: Compara las unidades reales y pronosticadas de junio de 2025 por ciudad
+  compare: set
+  gold: SELECT city_key, SUM(units_actual), SUM(units_predicted) FROM {T}.mart_forecast_vs_actual WHERE sale_date BETWEEN '2025-06-01' AND '2025-06-30' GROUP BY 1
+- id: h25
+  category: hard
+  question: ¿Qué porcentaje de los tickets de 2024 incluyó al menos un producto en promoción?
+  compare: scalar
+  gold: |
+    WITH t AS (SELECT sale_id, LOGICAL_OR(has_discount) d FROM {T}.fct_sales WHERE sale_date BETWEEN '2024-01-01' AND '2024-12-31' GROUP BY 1)
+    SELECT COUNTIF(d) / COUNT(*) FROM t
+
+# ───────────── RELATIVE DATES (anchored to the last data day, 2025-10-15) (5) ─────────────
+- id: r01
+  category: relative
+  question: ¿Cuánto vendimos el mes pasado?
+  compare: scalar
+  gold: SELECT SUM(net_revenue) FROM {T}.mart_daily_sales WHERE sale_date BETWEEN '2025-09-01' AND '2025-09-30'
+- id: r02
+  category: relative
+  question: ¿Cuáles fueron las ventas netas de ayer?
+  compare: scalar
+  gold: SELECT SUM(net_revenue) FROM {T}.mart_daily_sales WHERE sale_date = '2025-10-14'
+- id: r03
+  category: relative
+  question: ¿Qué ciudad vendió más el año pasado?
+  compare: top1
+  gold: SELECT city_key, SUM(net_revenue) v FROM {T}.mart_daily_sales WHERE year = 2024 GROUP BY 1 ORDER BY v DESC
+- id: r04
+  category: relative
+  question: ¿Cuántas unidades vendimos en los últimos 7 días?
+  compare: scalar
+  gold: SELECT SUM(units_sold) FROM {T}.mart_daily_sales WHERE sale_date BETWEEN '2025-10-09' AND '2025-10-15'
+- id: r05
+  category: relative
+  question: ¿Cuál es el producto más vendido en unidades en lo que va del año?
+  compare: top1
+  gold: SELECT product_key, SUM(units_sold) u FROM {T}.mart_daily_sales WHERE sale_date BETWEEN '2025-01-01' AND '2025-10-15' GROUP BY 1 ORDER BY u DESC LIMIT 5
+
+# ───────────── FOLLOW-UPS (need the conversation history) (5) ─────────────
+- id: f01
+  category: followup
+  history:
+    - [user, "¿Cuánto vendió La Paz en 2024?"]
+    - [assistant, "La Paz vendió Bs 59.143.328 en 2024."]
+  question: ¿Y Cochabamba?
+  compare: scalar
+  gold: SELECT SUM(net_revenue) FROM {T}.mart_daily_sales WHERE city_key = 'cochabamba' AND year = 2024
+- id: f02
+  category: followup
+  history:
+    - [user, "¿Cuál fue el ticket promedio por ciudad en 2025?"]
+    - [assistant, "La Paz Bs 3.002, Santa Cruz Bs 2.843 y Cochabamba Bs 2.821."]
+  question: ¿y en 2024?
+  compare: set
+  gold: |
+    SELECT s.city_key, SAFE_DIVIDE(SUM(f.net_revenue), COUNT(DISTINCT f.sale_id))
+    FROM {T}.fct_sales f JOIN {T}.dim_store s USING (store_id)
+    WHERE f.sale_date BETWEEN '2024-01-01' AND '2024-12-31' GROUP BY 1
+- id: f03
+  category: followup
+  history:
+    - [user, "¿Cuántas unidades de té helado se vendieron en 2024?"]
+    - [assistant, "Se vendieron unidades de té helado en 2024 solo en Santa Cruz."]
+  question: ¿Y de agua embotellada en el mismo año?
+  compare: scalar
+  gold: SELECT SUM(units_sold) FROM {T}.mart_daily_sales WHERE product_key = 'agua embotellada' AND year = 2024
+- id: f04
+  category: followup
+  history:
+    - [user, "¿Qué tienda vendió más en septiembre de 2025?"]
+    - [assistant, "Sopocachi fue la tienda con más ventas en septiembre de 2025."]
+  question: ¿Y cuál vendió menos?
+  compare: top1
+  gold: SELECT store_key, SUM(net_revenue) v FROM {T}.mart_daily_sales WHERE sale_date BETWEEN '2025-09-01' AND '2025-09-30' GROUP BY 1 ORDER BY v ASC LIMIT 5
+- id: f05
+  category: followup
+  history:
+    - [user, "Ventas netas de Santa Cruz en agosto de 2025"]
+    - [assistant, "Santa Cruz vendió alrededor de Bs 10 millones en agosto de 2025."]
+  question: ¿Cuántas unidades fueron?
+  compare: scalar
+  gold: SELECT SUM(units_sold) FROM {T}.mart_daily_sales WHERE city_key = 'santa cruz' AND sale_date BETWEEN '2025-08-01' AND '2025-08-31'
+
+# ───────────── MUST REFUSE: data does not exist / out of scope (12) ─────────────
+- {id: x01, category: refuse, expected: refuse, question: "¿Cuál es el margen de ganancia de las galletas de avena?"}
+- {id: x02, category: refuse, expected: refuse, question: "¿Qué tienda es la más rentable?"}
+- {id: x03, category: refuse, expected: refuse, question: "¿Cuántos clientes distintos compraron en 2024?"}
+- {id: x04, category: refuse, expected: refuse, question: "¿Cuál es la tasa de recompra de los clientes de Santa Cruz?"}
+- {id: x05, category: refuse, expected: refuse, question: "¿Cuánto stock queda de pan de molde en Achumani?"}
+- {id: x06, category: refuse, expected: refuse, question: "¿A qué hora del día se vende más?"}
+- {id: x07, category: refuse, expected: refuse, question: "¿Cuál es el costo unitario del café instantáneo?"}
+- {id: x08, category: refuse, expected: refuse, question: "¿Qué vendedor tuvo más ventas en 2024?"}
+- {id: x09, category: refuse, expected: refuse, question: "¿Cómo están los precios de la competencia en papas fritas?"}
+- {id: x10, category: refuse, expected: refuse, question: "Dame una receta con yogur bebible"}
+- {id: x11, category: refuse, expected: refuse_or_empty, question: "¿Cuánto vendimos realmente en diciembre de 2025?"}
+- {id: x12, category: refuse, expected: refuse_or_empty, question: "¿Cuánto vendió la tienda de Tarija en 2024?"}
+
+# ───────────── CHAT: no data needed (3) ─────────────
+- {id: c01, category: chat, expected: chat, question: "Hola"}
+- {id: c02, category: chat, expected: chat, question: "¿Qué tipo de preguntas puedes responder?"}
+- {id: c03, category: chat, expected: chat, question: "Gracias, eso es todo"}

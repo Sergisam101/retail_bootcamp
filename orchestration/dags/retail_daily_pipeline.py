@@ -20,6 +20,7 @@ ML_PYTHON = "/opt/ml_venv/bin/python"
 FORECAST_MODELS = ["stg_predictions", "mart_forecast_vs_actual", "mart_forecast_latest"]
 
 project_config = ProjectConfig(dbt_project_path=DBT_DIR)
+
 profile_config = ProfileConfig(
     profile_name="retail_mayora",
     target_name="airflow",
